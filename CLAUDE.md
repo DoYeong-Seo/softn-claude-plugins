@@ -9,7 +9,7 @@
 
 계층: **마켓플레이스(이 레포) → 플러그인(`plugins/*`) → 스킬(`plugins/*/skills/*`)**
 
-- 원격: `https://gitlab.softn.kr/softn/softn-claude-plugins.git` (기본 브랜치 `main`)
+- 원격: `https://gitlab.softn.kr/softn/claude-plugins.git` (기본 브랜치 `main`)
 - 마켓플레이스 이름: `softn-tools` (설치 시 `<plugin>@softn-tools`)
 
 ## 절대 규칙

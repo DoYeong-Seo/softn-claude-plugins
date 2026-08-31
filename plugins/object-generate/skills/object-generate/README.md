@@ -24,7 +24,7 @@ Claude Code 플러그인 스킬 — MySQL 테이블로부터 기본 Java 객체(
 
 ```bash
 # 1) 마켓플레이스 추가 (1회)
-/plugin marketplace add https://github.com/DoYeong-Seo/softn-claude-plugins.git
+/plugin marketplace add https://gitlab.softn.kr/softn/claude-plugins.git
 
 # 2) object-generate 플러그인 설치
 /plugin install object-generate@softn-tools
@@ -38,7 +38,7 @@ Claude Code 플러그인 스킬 — MySQL 테이블로부터 기본 Java 객체(
 {
   "extraKnownMarketplaces": {
     "softn-tools": {
-      "source": { "source": "git", "url": "https://github.com/DoYeong-Seo/softn-claude-plugins.git" }
+      "source": { "source": "git", "url": "https://gitlab.softn.kr/softn/claude-plugins.git" }
     }
   },
   "enabledPlugins": ["object-generate@softn-tools"]

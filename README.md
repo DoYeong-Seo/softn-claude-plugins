@@ -49,9 +49,9 @@ softn-claude-plugins/
 
 ```bash
 # 1) 마켓플레이스 추가 (사내 GitLab git URL 사용)
-/plugin marketplace add https://gitlab.softn.kr/softn/softn-claude-plugins.git
+/plugin marketplace add https://gitlab.softn.kr/softn/claude-plugins.git
 # 또는 SSH
-/plugin marketplace add ssh://git@gitlab.softn.kr/softn/softn-claude-plugins.git
+/plugin marketplace add ssh://git@gitlab.softn.kr/softn/claude-plugins.git
 
 # 2) 필요한 플러그인만 골라 설치
 /plugin install blog-editor@softn-tools
@@ -69,7 +69,7 @@ softn-claude-plugins/
 {
   "extraKnownMarketplaces": {
     "softn-tools": {
-      "source": { "source": "git", "url": "https://gitlab.softn.kr/softn/softn-claude-plugins.git" }
+      "source": { "source": "git", "url": "https://gitlab.softn.kr/softn/claude-plugins.git" }
     }
   },
   "enabledPlugins": ["blog-editor@softn-tools", "erd-design@softn-tools"]
