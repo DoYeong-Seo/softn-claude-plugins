@@ -202,7 +202,8 @@ temp/
 | append/update | `append_*`(+`append_user_device`), `update_*`, `lock_timestamp` | `{basePackage}.cmmn.service.BasicVO` | QuizN |
 
 - 감사 컬럼은 EVO 에서 제외되어 `BasicVO` 상속으로 처리된다. (양쪽 관례 컬럼명이 겹치지 않아 한 DB/여러 테이블이 섞여도 안전)
-- INSERT 시 `*_datetime`·`lock_timestamp` 는 `now()` 로, UPDATE 시 등록(생성) 감사필드(`create_*`/`append_*`)는 SET 에서 제외되고 수정 감사 시각(`modify_datetime`/`update_datetime`)·`lock_timestamp` 는 `now()` 로 채워진다.
+- INSERT 시 `*_datetime`·`lock_timestamp` 는 현재 시각으로, UPDATE 시 등록(생성) 감사필드(`create_*`/`append_*`)는 SET 에서 제외되고 수정 감사 시각(`modify_datetime`/`update_datetime`)·`lock_timestamp` 는 현재 시각으로 채워진다.
+- 현재 시각 식은 **컬럼 정밀도를 따른다** — `COLUMN_TYPE` 이 `datetime(3)`·`timestamp(6)` 처럼 소수 초 정밀도가 있으면 `NOW(3)`·`NOW(6)`, 없으면 `now()`. 밀리초 컬럼(예: 낙관적 잠금 `lock_timestamp` 를 `DATETIME(3)` 으로 둔 프로젝트)에 `now()` 를 쓰면 소수 초가 늘 0 이라 같은 초 안의 수정을 구분하지 못한다. 정밀도 없는 컬럼에는 반올림(최대 +1초) 위험 때문에 `NOW(3)` 을 넣지 않는다.
 - `BasicVO` 위치가 위 기본값과 다르면, 실제 위치를 프로젝트에서 찾아 `--basic-vo-fqcn` 으로 넘긴다(권장, [3) 위치 확인](#3-basicvo--customabstractdao-위치-확인-생성-직전-매번) 참고). 베이스 패키지 하위 패키지만 다른 경우엔 `--basic-vo-package` 로 지정해도 된다.
 - 마찬가지로 `CustomAbstractDAO`(`BasicDAO` 가 상속) 도 프로젝트마다 위치가 다를 수 있어, 실제 위치를 찾아 `--custom-abstract-dao-fqcn` 으로 넘긴다. 미지정 시 `{basePackage}.cmmn.dao.CustomAbstractDAO` 로 유추한다.
 

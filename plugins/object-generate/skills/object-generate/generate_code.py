@@ -8,6 +8,7 @@ Java 원본 코드 구조를 그대로 따릅니다.
 
 import os
 import sys
+import re
 import shutil
 import argparse
 import random
@@ -54,18 +55,33 @@ AUDIT_LOCK_FIELD = 'lock_timestamp'
 # BasicVO 가 선언하는 속성 (EVO 에서 제외할 필드들)
 BASIC_VO_ATTRIBUTES = AUDIT_CREATE_FIELDS + AUDIT_MODIFY_FIELDS + [AUDIT_LOCK_FIELD]
 
-# INSERT 시 now() 로 채우는 시각 필드
+# INSERT 시 현재 시각(now_expr — 정밀도에 따라 now()/NOW(n))으로 채우는 시각 필드
 INSERT_NOW_FIELDS = {
     'create_datetime', 'modify_datetime',
     'append_datetime', 'update_datetime',
     AUDIT_LOCK_FIELD,
 }
 
-# UPDATE 시 now() 로 채우는 시각 필드
+# UPDATE 시 현재 시각(now_expr — 정밀도에 따라 now()/NOW(n))으로 채우는 시각 필드
 UPDATE_NOW_FIELDS = {
     'modify_datetime', 'update_datetime',
     AUDIT_LOCK_FIELD,
 }
+
+def now_expr(col: Dict) -> str:
+    """시각 감사 필드에 넣을 현재 시각 식을 컬럼 정밀도에 맞춰 돌려준다.
+
+    `datetime(3)` · `timestamp(6)` 처럼 소수 초 정밀도가 있으면 `NOW(n)`, 없으면 `now()` 다.
+    정밀도 있는 컬럼에 `now()` 를 쓰면 소수 초가 늘 0 으로 저장되어(낙관적 잠금 `lock_timestamp` 가
+    같은 초 안의 두 번째 수정을 구분하지 못한다) 컬럼을 늘린 의미가 없어진다. 반대로 정밀도 없는
+    컬럼에 `NOW(3)` 을 쓰면 서버 sql_mode 에 따라 소수 초가 반올림되어 최대 1초 미래 시각이 저장될 수
+    있으므로, 무조건 `NOW(3)` 으로 바꾸지 않는다.
+    """
+    m = re.match(r'^\s*(?:datetime|timestamp)\s*\(\s*(\d)\s*\)', str(col.get('COLUMN_TYPE') or ''), re.IGNORECASE)
+    if m and int(m.group(1)) > 0:
+        return f"NOW({m.group(1)})"
+    return "now()"
+
 
 # 감사 관례별 BasicVO 패키지 (클래스명은 두 관례 모두 BasicVO 로 동일)
 BASIC_VO_PACKAGE_BY_CONVENTION = {
@@ -863,7 +879,7 @@ def generate_basic_dao_sql(module: str, submodule: str, table_name: str, table_c
         field_name = get_entity_name(col['COLUMN_NAME'])
 
         if column_name in INSERT_NOW_FIELDS:
-            value = "now()"
+            value = now_expr(col)
         else:
             value = f"#{{{field_name}}}"
 
@@ -899,7 +915,7 @@ def generate_basic_dao_sql(module: str, submodule: str, table_name: str, table_c
             continue
 
         if column_name_lower in UPDATE_NOW_FIELDS:
-            value = "now()"
+            value = now_expr(col)
         else:
             value = f"#{{{field_name}}}"
 
