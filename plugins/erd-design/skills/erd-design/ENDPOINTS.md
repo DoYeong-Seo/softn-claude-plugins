@@ -285,6 +285,97 @@ indexName  = {접두}_{TABLE_PHYSICAL}_{연번}     (예: PK_USER_1, FK_ORDER_2,
 |--------|------|------|------|
 | GET | `/api/v1/erd/project/{projectId}/activity/list` | VIEWER | 프로젝트 활동 이력 |
 
+`targetType` 에 `DBMS_OBJECT`(표시 라벨 "DB 오브젝트")가 추가되었다 — action `CREATE`/`MODIFY`/`DELETE`, `targetName`=physicalName. 메시지에 원문은 없다.
+
+---
+
+## 12. DB Object (DB 오브젝트: VIEW/PROCEDURE/FUNCTION/TRIGGER)
+
+ERD 프로젝트에 VIEW / PROCEDURE / FUNCTION / TRIGGER 의 **SQL 원문**을 저장한다(저장소 `ERD_DBMS_OBJECT` — ERD 메타데이터이지 업무 DB 스키마가 아님). 원문은 **저장·DDL 출력만** 하며 서버도 스킬도 **절대 실행하지 않는다.** API 정본: 백엔드 `backend/docs/api/erd-dbms-object.md`.
+
+> **사용 가능 여부**: `GET /api/v1/erd/project/{projectId}/dbms-object/list` 가 200(빈 배열 포함)이면 사용 가능, **404 면 운영 백엔드 미배포**다. 미배포면 오브젝트 작업은 "서버에 아직 배포되지 않았다"고 안내하고 중단한다(DDL export 는 오브젝트 없이 계속 진행).
+
+| Method | Path | Role | 용도 |
+|--------|------|------|------|
+| GET | `/api/v1/erd/project/{projectId}/dbms-object/list` | VIEWER | 오브젝트 목록 (query: `objectType`, `tableId`, `diagramId`, `physicalName`, `includeContents`) |
+| GET | `/api/v1/erd/dbms-object/{objectId}` | VIEWER | 오브젝트 상세 (원문 포함) |
+| POST | `/api/v1/erd/project/{projectId}/dbms-object` | EDITOR | 오브젝트 생성 (`objectId` 자동 발급, 201) |
+| PUT | `/api/v1/erd/dbms-object/{objectId}` | EDITOR | 오브젝트 수정 (`lockTimestamp` 필수, 보낸 필드만 부분 갱신) |
+| DELETE | `/api/v1/erd/dbms-object/{objectId}` | EDITOR | 오브젝트 삭제 (body: `{lockTimestamp}` 필수 — 쿼리스트링 아님) |
+| PUT | `/api/v1/erd/project/{projectId}/dbms-object/order` | EDITOR | 표시 순서 변경 (body: `[{objectId, displayOrder}]`) |
+
+### 12.1 필드 · 제약
+
+| 필드 | 비고 |
+|---|---|
+| `objectType` | `VIEW` / `PROCEDURE` / `FUNCTION` / `TRIGGER`. **생성 후 변경 불가**(바꾸려면 삭제 후 재생성) |
+| `physicalName` | 오브젝트 DB 이름(예: `v_user_summary`). `^[A-Za-z_][A-Za-z0-9_$]*$`, 1~128자. 프로젝트 내 `(objectType, physicalName)` 유일 — **대소문자 무시** |
+| `objectName` | 논리명. 비면 physicalName |
+| `objectDesc` | 설명. DDL 출력 시 줄마다 `-- ` 주석 |
+| `objectContents` | SQL 원문. **200,000자**(UTF-8 800,000바이트) 이하 |
+| `tableId` | **TRIGGER 만 필수**(소속 테이블). 그 외 유형에 보내면 400. **생성 후 변경 불가** |
+| `displayOrder` | 같은 유형 안의 DDL 출력 순서 (0~100,000) |
+| `tableName` | 응답 전용. TRIGGER 소속 테이블 물리명 |
+| `triggerTiming` / `triggerEvent` | 응답 전용. 서버가 원문에서 best-effort 로 재계산한 표시용 값(`BEFORE`/`AFTER`/`INSTEAD OF`, `INSERT,UPDATE`). 보내도 무시, 매칭 실패 시 null |
+| `lockTimestamp` | PUT/DELETE 필수. 서버가 준 값 그대로 사용 |
+
+- 프로젝트당 **500건** 한도.
+- 연쇄 동작: **테이블 삭제 시 소속 트리거 동반 삭제**, 프로젝트 삭제 시 전체 삭제, 프로젝트 복사 시 오브젝트도 복사(트리거는 복사본 테이블에 재매핑).
+- 서버는 오브젝트 간 참조(뷰→함수 등)를 검사하지 않는다.
+
+### 12.2 목록 query
+
+| query | 의미 |
+|---|---|
+| `objectType` | 한 유형으로 좁힘 |
+| `tableId` | 그 테이블 소속 **트리거**만 (테이블 삭제 전 동반 삭제 범위 확인용) |
+| `diagramId` | 그 다이어그램 테이블 소속 **트리거** + **모든 VIEW/PROCEDURE/FUNCTION**(프로젝트 수준은 항상 포함). 트리거만 보려면 `objectType=TRIGGER` 병행 |
+| `physicalName` | 정확 일치·대소문자 무시. 같은 이름의 다른 유형이 있으면 여러 건 |
+| `includeContents` | `true` 일 때만 `objectContents` 포함. **기본 응답에는 `objectContents` 키 자체가 없다** |
+
+필터는 AND. 정렬: FUNCTION → PROCEDURE → VIEW → TRIGGER, 같은 유형은 `displayOrder` → `physicalName`.
+
+### 12.3 요청 예
+
+```
+POST /api/v1/erd/project/{projectId}/dbms-object        → 201
+{ "objectType": "PROCEDURE", "physicalName": "sp_close_order", "objectName": "주문 마감",
+  "objectDesc": "마감 처리", "objectContents": "CREATE PROCEDURE sp_close_order() BEGIN ... END" }
+# TRIGGER 는 "tableId": "<소속 테이블 ID>" 필수
+
+PUT /api/v1/erd/dbms-object/{objectId}                  → 200 (새 lockTimestamp)
+{ "lockTimestamp": "<GET 으로 받은 값>", "objectContents": "CREATE OR REPLACE VIEW ..." }
+
+DELETE /api/v1/erd/dbms-object/{objectId}               → 200
+{ "lockTimestamp": "<GET 으로 받은 값>" }    # 본문이 없으면 400 INVALID_REQUEST
+
+PUT /api/v1/erd/project/{projectId}/dbms-object/order
+[ { "objectId": "b1f0...", "displayOrder": 0 }, { "objectId": "d3a2...", "displayOrder": 1 } ]
+# 다른 프로젝트 objectId 가 하나라도 섞이면 전체 400
+```
+
+단건 경로 권한은 오브젝트가 속한 프로젝트 기준: 없는 ID → 404, 내가 멤버가 아닌 프로젝트의 ID → 403.
+
+### 12.4 에러 코드 (`ERD_DBMS_OBJECT_` 접두)
+
+| HTTP | errorCode (접미) | 의미 / 스킬 처리 |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | 유형·이름·길이·누락 필드(PUT/DELETE 의 lockTimestamp 포함)·objectType/tableId 변경·비TRIGGER 에 tableId·순서 항목 오류. **DELETE 본문 누락도 이 코드** — 메시지 전달 |
+| 400 | `INVALID_TABLE` | TRIGGER 의 tableId 누락/프로젝트 밖, 또는 `tableId` 필터 오류 |
+| 400 | `INVALID_DIAGRAM` | `diagramId` 필터가 프로젝트 소속 아님 |
+| 400 | `CONTENTS_TOO_LARGE` | 원문 200,000자/800,000바이트 초과 — 분할 불가 안내 |
+| 400 | `LIMIT_EXCEEDED` | 프로젝트 500건 초과 |
+| 400 | `CREATE_FAILED` / `UPDATE_FAILED` / `DELETE_FAILED` | 영향 행 0 인 쓰기 실패 |
+| 403 | `FORBIDDEN` | 권한 부족(VIEWER 가 쓰기 등) 또는 비멤버 프로젝트의 objectId |
+| 404 | `NOT_FOUND` | 없는 objectId — ID 재확인 요청 |
+| 409 | `DUPLICATE` | 같은 (유형, 이름) 존재(대소문자 무시). **재시도 무의미** — 이름 변경 안내 |
+| 409 | `CONFLICT` | lockTimestamp 불일치 — 최신 GET 후 **1회만** 재시도 |
+| 500 | `LIST_ERROR` / `GET_ERROR` / `CREATE_ERROR` / `UPDATE_ERROR` / `DELETE_ERROR` / `ORDER_ERROR` | 서버 오류 |
+
+> 같은 409 라도 `DUPLICATE` 와 `CONFLICT` 를 **`errorCode` 로 구분**한다. 409 만 보고 무조건 재시도하면 이름 중복 요청이 한 번 더 실패한다.
+
+**lockTimestamp 자동 획득 패턴**: update/delete 는 (1) `GET /dbms-object/{objectId}` 로 현재 `lockTimestamp` 획득 → (2) 변경 요청 → (3) **errorCode 가 `ERD_DBMS_OBJECT_CONFLICT` 인 409 일 때만** 다시 GET 해서 1회 재시도, 그 외(특히 `DUPLICATE`)는 재시도하지 않고 사용자에게 전달. 사용자에게 lockTimestamp 를 묻지 않는다. 삭제는 사용자 확인 **후에** 이 흐름을 실행한다.
+
 ---
 
 ## 자연어 매핑 힌트
@@ -301,7 +392,7 @@ indexName  = {접두}_{TABLE_PHYSICAL}_{연번}     (예: PK_USER_1, FK_ORDER_2,
 | "테이블 목록", "이 다이어그램의 엔티티" | `GET /api/v1/erd/diagram/{diagramId}/table/list` | 컬럼까지 한 번에 |
 | "프로젝트 전체 테이블", "타 다이어그램 포함 검색" | `GET /api/v1/erd/project/{projectId}/table/list` | cross-diagram FK source 검색용 |
 | "테이블 추가", "엔티티 만들어" | `POST /api/v1/erd/diagram/{diagramId}/table` | columns[] 함께 |
-| "테이블 삭제" | `DELETE /api/v1/erd/table/{tableId}` | **사용자 확인 필수** |
+| "테이블 삭제" | `DELETE /api/v1/erd/table/{tableId}` | **사용자 확인 필수**, 소속 트리거 동반 삭제 — 아래 다단계 흐름 참조 |
 | "컬럼 추가" | `POST /api/v1/erd/table/{tableId}/column` | 단일 |
 | "컬럼들 한번에 변경" | `PUT /api/v1/erd/table/{tableId}` | 테이블 통째 diff |
 | "관계 만들어", "FK 연결" | `POST /api/v1/erd/table/{tableId}/index` | `indexType: "FOREIGN"` + `sourceTableId` + `indexColumns[]`, `indexId`/`indexName` 은 [5.6](#56-인덱스-명명-규칙) 규칙 |
@@ -316,6 +407,15 @@ indexName  = {접두}_{TABLE_PHYSICAL}_{연번}     (예: PK_USER_1, FK_ORDER_2,
 | "Excel로 추출" | `GET /api/v1/erd/export/excel` | |
 | "최근 변경 이력" | `GET /api/v1/erd/project/{projectId}/activity/list` | |
 | "테이블 메모", "메모 추가/삭제" | `/api/v1/erd/table/{tableId}/memo` | GET list / POST 추가 / PUT 수정 / DELETE 삭제 |
+| "DB 오브젝트 목록", "뷰/프로시저/펑션/트리거 목록" | `GET /api/v1/erd/project/{projectId}/dbms-object/list` | `objectType` 로 좁힘 |
+| "users 테이블 트리거 보여줘" | `GET .../dbms-object/list?objectType=TRIGGER&tableId=…` | 테이블명 → tableId 는 `project/{id}/table/list` 로 해석 |
+| "이 다이어그램 트리거/뷰" | `GET .../dbms-object/list?diagramId=…` | 프로젝트 수준 유형 포함 |
+| "v_user_summary 뷰 보여줘/수정" | `GET .../dbms-object/list?physicalName=v_user_summary&includeContents=true` → PUT | 1회 조회로 objectId·lockTimestamp 확보 |
+| "뷰 추가", "프로시저 만들어", "펑션 등록" | `POST /api/v1/erd/project/{projectId}/dbms-object` | 원문 SQL 은 사용자가 제공/확인한 것만 저장 |
+| "트리거 추가" | `POST .../dbms-object` (`objectType=TRIGGER`, `tableId`) | 테이블 먼저 확정 |
+| "프로시저 수정", "뷰 정의 바꿔" | `PUT /api/v1/erd/dbms-object/{objectId}` | 변경 요약 후 |
+| "트리거/뷰 삭제" | `DELETE /api/v1/erd/dbms-object/{objectId}` | **사용자 확인 필수** |
+| "오브젝트 순서" | `PUT /api/v1/erd/project/{projectId}/dbms-object/order` | |
 
 ## 다단계 흐름 패턴
 
@@ -325,3 +425,8 @@ indexName  = {접두}_{TABLE_PHYSICAL}_{연번}     (예: PK_USER_1, FK_ORDER_2,
 | "테이블명만으로 컬럼 추가" | (1) 가능한 다이어그램들에서 table/list 조회 → (2) 매칭 tableId 확정 → (3) POST column |
 | "PUT 전 lockTimestamp" | (1) GET으로 현재 lockTimestamp fetch → (2) body에 포함 → (3) PUT |
 | "DELETE 영향 범위 보고" | (1) GET 상세 → (2) cascade 대상 사용자 보고 → (3) 동의 받기 → (4) DELETE |
+| "테이블 삭제" | (1) `dbms-object/list?tableId=` 로 **동반 삭제될 트리거** 조회(404 면 생략) → (2) 컬럼·인덱스·메모 + 트리거 목록을 함께 보고 → (3) 동의 → (4) DELETE table |
+| "users 테이블에 트리거 추가" | (1) 프로젝트·테이블 확정(tableId) → (2) `list?tableId=` 로 기존 트리거·이름 중복 확인 → (3) 원문 SQL 사용자 확인 → (4) POST |
+| "v_x 뷰 수정" | (1) `list?physicalName=v_x&includeContents=true` → (2) 현재 원문과 변경안 diff 요약 보고 → (3) 동의 → (4) PUT(lockTimestamp 포함) |
+| "오브젝트 삭제" | (1) GET 상세 → (2) 영향 보고(트리거는 소속 테이블, 뷰/프로시저는 다른 오브젝트가 참조할 수 있음 — 서버는 참조 검사 안 함) → (3) 동의 → (4) DELETE(body `{lockTimestamp}`) |
+| "DDL 뽑아줘" | `ddl_export.py` 가 내부적으로 `list?includeContents=true[&diagramId=…]` 1회 호출 ([DDL_EXPORT.md](DDL_EXPORT.md)) |

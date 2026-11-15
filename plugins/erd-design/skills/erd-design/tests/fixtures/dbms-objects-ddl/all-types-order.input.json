@@ -1,0 +1,79 @@
+{
+  "description": "네 유형 전부. 입력은 일부러 섞여 있다: 유형 순서(FUNCTION→PROCEDURE→VIEW→TRIGGER), displayOrder(v_b=1 이 v_a=2 보다 먼저), displayOrder 동률 시 physicalName(fn_a, fn_z), 설명 주석(여러 줄·빈 줄), CRLF 입력, 끝 세미콜론/공백/개행 처리, MySQL BEGIN…END 래핑.",
+  "includeDrop": false,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    },
+    {
+      "tableId": "t2",
+      "physicalName": "ORDERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_a",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE VIEW v_a AS SELECT 2;  \n",
+      "displayOrder": 2,
+      "tableId": null
+    },
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_users_bi",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_users_bi BEFORE INSERT ON USERS\r\nFOR EACH ROW\r\nBEGIN\r\n  SET NEW.created = NOW();\r\nEND;",
+      "displayOrder": 0,
+      "tableId": "t1"
+    },
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_z",
+      "objectName": "",
+      "objectDesc": "첫 줄\n\n셋째 줄",
+      "objectContents": "CREATE FUNCTION fn_z() RETURNS INT\nRETURN 26;",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "PROCEDURE",
+      "physicalName": "sp_close",
+      "objectName": "",
+      "objectDesc": "주문 마감",
+      "objectContents": "CREATE PROCEDURE sp_close()\nBEGIN\n  UPDATE orders SET closed = 1;\n  SELECT ROW_COUNT();\nEND;\n",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_b",
+      "objectName": "",
+      "objectDesc": "단일 줄 설명",
+      "objectContents": "CREATE VIEW v_b AS SELECT 1",
+      "displayOrder": 1,
+      "tableId": null
+    },
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_a",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE FUNCTION fn_a() RETURNS INT\nRETURN 1;",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_orders_au",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_orders_au AFTER UPDATE ON ORDERS\nFOR EACH ROW\nBEGIN\n  SET @x = 1;\nEND",
+      "displayOrder": 1,
+      "tableId": "t2"
+    }
+  ]
+}

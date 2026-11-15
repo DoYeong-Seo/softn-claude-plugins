@@ -1,0 +1,19 @@
+-- Functions
+
+-- FUNCTION: fn_dollar
+DELIMITER //
+CREATE FUNCTION fn_dollar() RETURNS VARCHAR(10)
+BEGIN
+  RETURN '$$';
+END
+//
+DELIMITER ;
+
+-- FUNCTION: fn_plain
+DELIMITER $$
+CREATE FUNCTION fn_plain() RETURNS INT
+BEGIN
+  RETURN 1;
+END
+$$
+DELIMITER ;

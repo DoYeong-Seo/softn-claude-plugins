@@ -1,0 +1,39 @@
+{
+  "description": "includeDrop=true + PostgreSQL: TRIGGER 의 소속 테이블 물리명을 알 수 없으면(tables 에 tableId 없음, tableName 도 없음) 그 DROP 은 건너뛰고 경고 주석만 남긴다. 소속을 아는 트리거·VIEW 의 DROP 은 정상 출력. 오브젝트 구역은 영향 없이 모두 출력된다.",
+  "includeDrop": true,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_orphan",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_orphan BEFORE INSERT ON GONE\nFOR EACH ROW EXECUTE FUNCTION fn_x();",
+      "displayOrder": 1,
+      "tableId": "tX"
+    },
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_a",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE VIEW v_a AS SELECT 1",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_known",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_known BEFORE INSERT ON USERS\nFOR EACH ROW EXECUTE FUNCTION fn_x();",
+      "displayOrder": 0,
+      "tableId": "t1"
+    }
+  ]
+}

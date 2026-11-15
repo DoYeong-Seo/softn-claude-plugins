@@ -1,6 +1,6 @@
 ---
 name: erd-design
-description: BlogN ERD 설계 도구의 REST API를 자연어로 호출하여 ERD 프로젝트/다이어그램/테이블/컬럼/관계/인덱스 등의 메타데이터를 관리하고, ERD 정의로부터 MySQL DDL 스크립트를 생성합니다. PAT(Personal Access Token) 인증 사용. 실제 MySQL DB 스키마는 절대 변경하지 않으며, ERD 메타데이터(`ERD_*` 테이블)와 DDL 텍스트 산출물만 다룹니다.
+description: BlogN ERD 설계 도구의 REST API를 자연어로 호출하여 ERD 프로젝트/다이어그램/테이블/컬럼/관계/인덱스와 DB 오브젝트(뷰·프로시저·펑션·트리거 SQL 원문) 등의 메타데이터를 관리하고, ERD 정의로부터 MySQL DDL 스크립트(테이블·인덱스·FK + 뷰·프로시저·펑션·트리거)를 생성합니다. "뷰 추가", "프로시저 수정", "트리거 목록", "DB 오브젝트" 요청에도 사용합니다. PAT(Personal Access Token) 인증 사용. 실제 MySQL DB 스키마는 절대 변경하지 않으며, ERD 메타데이터(`ERD_*` 테이블)와 DDL 텍스트 산출물만 다룹니다.
 allowed-tools: Read, Bash, Write, Grep, AskUserQuestion
 ---
 
@@ -15,6 +15,17 @@ BlogN ERD 백엔드(`api.v1.controller.erd.*`)를 자연어 명령으로 조작�
 3. **삭제(DELETE) 호출은 반드시 사용자 확인 후 실행한다.** "삭제"·"제거"·"지워"가 포함되면 cascade 영향 범위를 먼저 알리고 동의 후 호출.
 4. **수정(PUT) 호출은 변경 요약을 먼저 보여주고 진행한다.** 단순 좌표 이동(`tableCoordinates`)·이름 변경 등 자명한 경우는 즉시 실행 가능.
 5. **테이블·컬럼의 생성·수정은 [NAMING.md](NAMING.md) 워크플로우를 반드시 따른다** — 용어사전·도메인 사용자 확인 필수.
+
+### DB 오브젝트(VIEW/PROCEDURE/FUNCTION/TRIGGER) — [ENDPOINTS.md §12](ENDPOINTS.md#12-db-object-db-오브젝트-viewprocedurefunctiontrigger)
+
+6. **`objectContents`(오브젝트 SQL 원문)는 절대 DB 에 실행하지 않는다.** `mcp__mysql__mysql_query`·`mysql -e`·psql 등으로 실행·검증·EXPLAIN 하는 것도 금지. 저장·표시·DDL 파일 출력만 한다.
+7. **오브젝트 삭제는 사용자 확인 후에만.** **테이블 삭제 시 그 테이블의 트리거가 함께 삭제**되므로, 테이블 삭제 전 `dbms-object/list?tableId=` 로 조회해 cascade 보고에 포함한다.
+8. **한도 고지**: 원문 200,000자, 프로젝트당 500건. 초과가 예상되면 저장하지 말고 사용자에게 알린다.
+9. **TRIGGER 는 `tableId` 필수**, 그 외 유형은 `tableId` 를 보내지 않는다. `objectType`/`tableId` 는 수정 불가(삭제 후 재생성).
+10. **사용자가 제공하지 않은 SQL 을 임의로 저장하지 않는다.** 작성 제안은 가능하나 저장 전 원문을 보여주고 동의를 받는다. 원문을 응답 요약에 통째로 반복하지 않는다(필요한 부분만 인용).
+11. **물리명 규칙**: `physicalName` 은 `^[A-Za-z_][A-Za-z0-9_$]*$`, 128자 이하만 — DROP 문에 그대로 들어가므로 입력 단계에서 같은 정규식으로 막는다. 프로젝트 관례를 따르되 용어사전 강제는 하지 않는다(DB 오브젝트는 [NAMING.md](NAMING.md) 대상 아님).
+
+> 오브젝트 API 는 운영 백엔드 배포 후에만 동작한다. `dbms-object/list` 가 404 면 "서버에 아직 배포되지 않음"으로 안내하고 오브젝트 작업을 중단한다.
 
 ## 환경 설정
 
@@ -114,7 +125,8 @@ ERD 설계 검토·DDL 생성 시 **반드시 [CONVENTIONS.md](CONVENTIONS.md) �
 | **조회(read)** | GET 호출 → 정리해서 답변 |
 | **생성(create)** | 테이블/컬럼이면 **NAMING.md 필수** → POST |
 | **수정(update)** | 명명 변경/추가 포함이면 **NAMING.md 필수** → 요약 → PUT/POST |
-| **삭제(delete)** | cascade 영향 보고 → 사용자 확인 → DELETE |
+| **삭제(delete)** | cascade 영향 보고(테이블이면 소속 트리거 포함) → 사용자 확인 → DELETE |
+| **DB 오브젝트** | 뷰·프로시저·펑션·트리거 원문 조회/저장 — [ENDPOINTS.md §12](ENDPOINTS.md) (원칙 6~11) |
 | **DDL export** | [DDL_EXPORT.md](DDL_EXPORT.md) 참조 |
 
 엔드포인트 카탈로그·자연어 매핑 힌트는 [ENDPOINTS.md](ENDPOINTS.md) 참조.
@@ -144,6 +156,9 @@ curl -sS -X GET "https://back.softn.kr/api/v1/erd/project/list" \
 - [ ] 테이블·컬럼 명명 변경이면 NAMING.md 워크플로우 완료했는가?
 - [ ] 응답 `success=true`인가? 실패면 메시지·errorCode 그대로 전달?
 - [ ] (DDL export) 생성 파일이 `temp/` 하위이며 자동 실행되지 않았는가?
+- [ ] (DB 오브젝트) 원문을 어떤 DB 에도 실행하지 않았는가? 저장할 원문을 사용자가 제공·확인했는가?
+- [ ] (DB 오브젝트) TRIGGER 에만 `tableId` 를 넣었는가? 물리명이 `^[A-Za-z_][A-Za-z0-9_$]*$` 128자 이하인가?
+- [ ] (테이블 삭제) 동반 삭제될 트리거를 `list?tableId=` 로 확인해 보고했는가?
 
 ## 에러 처리
 
@@ -153,6 +168,7 @@ curl -sS -X GET "https://back.softn.kr/api/v1/erd/project/list" \
 | 403 | 권한 부족 | 필요한 역할(VIEWER/EDITOR/ADMIN) 안내 |
 | 404 | 리소스 없음 | ID/이름 재확인 요청 |
 | 409 | Optimistic Lock 충돌 (`lockTimestamp` 불일치) | 최신 GET → lockTimestamp 갱신 후 재시도 |
+| 409 | DB 오브젝트 `ERD_DBMS_OBJECT_DUPLICATE` (같은 유형·이름) | **재시도하지 않는다** — 이름 변경 안내. `…_CONFLICT` 일 때만 GET 후 1회 재시도 |
 | 5xx | 서버 오류 | `errorCode`/`message` 그대로 전달, 재시도 1회 |
 
 ## 누락 정보 처리
@@ -163,7 +179,7 @@ curl -sS -X GET "https://back.softn.kr/api/v1/erd/project/list" \
 
 ## 자연어 처리 흐름 예시
 
-구체적 흐름(테이블 추가, FK 연결, DDL 추출, 삭제 등 6가지)은 [EXAMPLES.md](EXAMPLES.md) 참조.
+구체적 흐름(테이블 추가, FK 연결, 메모, DB 오브젝트, DDL 추출, 삭제 등)은 [EXAMPLES.md](EXAMPLES.md) 참조.
 
 ## 참고 파일
 
@@ -173,4 +189,5 @@ curl -sS -X GET "https://back.softn.kr/api/v1/erd/project/list" \
 - [DDL_EXPORT.md](DDL_EXPORT.md) — DDL 추출 절차·옵션
 - [EXAMPLES.md](EXAMPLES.md) — 자연어 입력별 처리 흐름 예시
 - [ddl_export.py](ddl_export.py) — DDL 생성 스크립트
+- [ddl_objects.py](ddl_objects.py) — DB 오브젝트 DDL 구역 렌더러 (공용 골든 fixture `tests/fixtures/dbms-objects-ddl/` 로 검증)
 - 컨트롤러 원본: `src/main/java/com/softn/blogn/api/v1/controller/erd/`

@@ -3,11 +3,12 @@
 ERD Design — DDL Export
 
 ERD 메타데이터(/api/v1/erd/...)를 PAT 토큰으로 조회하여 MySQL DDL 텍스트로 변환한다.
-실제 DB에는 절대 실행하지 않고, 파일(또는 stdout)로만 출력한다.
+테이블 → 인덱스 → FK 뒤에 DB 오브젝트(FUNCTION → PROCEDURE → VIEW → TRIGGER) 구역을 붙인다.
+실제 DB에는 절대 실행하지 않고, 파일(또는 stdout)로만 출력한다. 오브젝트 원문도 실행하지 않는다.
 
 Usage:
-    python3 ddl_export.py --diagram-id <DIAGRAM_ID> [-o <out>] [--dry-run]
-    python3 ddl_export.py --project-id <PROJECT_ID> [-o <out>] [--dry-run]
+    python3 ddl_export.py --diagram-id <DIAGRAM_ID> [-o <out>] [--dry-run] [--no-objects]
+    python3 ddl_export.py --project-id <PROJECT_ID> [-o <out>] [--dry-run] [--no-objects]
 
 Env:
     BLOGN_PAT_TOKEN — Personal Access Token (prefix "softn_pat_", scope must include "erd")
@@ -21,12 +22,16 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from ddl_objects import render_mysql_dbms_objects
+
 BASE_URL = "https://back.softn.kr"
 TIMEOUT = 30
 
 
 class ApiError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
 
 
 def _headers() -> Dict[str, str]:
@@ -52,13 +57,13 @@ def _get(path: str) -> Any:
     except requests.RequestException as e:
         raise ApiError(f"GET {path} failed: {e}") from e
     if resp.status_code == 401:
-        raise ApiError("401 Unauthorized — PAT may be expired or invalid.")
+        raise ApiError("401 Unauthorized — PAT may be expired or invalid.", 401)
     if resp.status_code == 403:
-        raise ApiError(f"403 Forbidden — insufficient role for {path}.")
+        raise ApiError(f"403 Forbidden — insufficient role for {path}.", 403)
     if resp.status_code == 404:
-        raise ApiError(f"404 Not Found — {path}")
+        raise ApiError(f"404 Not Found — {path}", 404)
     if resp.status_code >= 400:
-        raise ApiError(f"GET {path} → HTTP {resp.status_code}: {resp.text[:300]}")
+        raise ApiError(f"GET {path} → HTTP {resp.status_code}: {resp.text[:300]}", resp.status_code)
     body = resp.json()
     if not body.get("success", False):
         raise ApiError(f"GET {path} → success=false: {body.get('message')}")
@@ -91,6 +96,27 @@ def fetch_table_columns(table_id: str) -> List[Dict[str, Any]]:
         return []
 
 
+def fetch_dbms_objects(project_id: str, diagram_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """DB 오브젝트 목록(원문 포함) 1회 조회.
+
+    diagram_id 를 주면 서버가 그 다이어그램 테이블 소속 TRIGGER + 프로젝트 전체 VIEW/PROCEDURE/FUNCTION 을 돌려준다.
+    오브젝트 API 가 없는 구버전 서버(404)는 오류로 중단하지 않고 경고 후 빈 목록(테이블 DDL 만 출력).
+    """
+    query = "includeContents=true"
+    if diagram_id:
+        query += f"&diagramId={diagram_id}"
+    try:
+        return _get(f"/api/v1/erd/project/{project_id}/dbms-object/list?{query}") or []
+    except ApiError as e:
+        if e.status == 404:
+            print(
+                "WARNING: DB object API not available on this server (404) — exporting tables only.",
+                file=sys.stderr,
+            )
+            return []
+        raise
+
+
 def project_id_from_diagram(diagram_id: str) -> Optional[str]:
     diagram = _get(f"/api/v1/erd/diagram/{diagram_id}")
     if isinstance(diagram, dict):
@@ -106,6 +132,12 @@ WARN_BANNER = (
     "-- The erd-design skill never executes DDL against real databases.\n"
     "-- Review carefully and apply manually via your migration process.\n"
     "-- ============================================================\n"
+)
+
+
+DIAGRAM_OBJECTS_NOTE = (
+    "-- NOTE: DB objects below include this diagram's triggers and ALL project-level\n"
+    "--       views/procedures/functions, which may reference tables in other diagrams."
 )
 
 
@@ -341,12 +373,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     group.add_argument("--project-id", help="All diagrams in the project.")
     parser.add_argument("-o", "--output", help="Output file path. Default: temp/erd-export/<diagramId>/ddl.sql")
     parser.add_argument("--dry-run", action="store_true", help="Print DDL to stdout without writing a file.")
+    parser.add_argument(
+        "--no-objects",
+        action="store_true",
+        help="Skip the DB object section (views/procedures/functions/triggers). Output equals the tables-only DDL.",
+    )
 
     args = parser.parse_args(argv)
 
     try:
         if args.diagram_id:
-            ddl = build_ddl_for_diagram(args.diagram_id)
+            objects_section = ""
+            if not args.no_objects:
+                project_id = project_id_from_diagram(args.diagram_id)
+                if project_id:
+                    objects_section = render_mysql_dbms_objects(fetch_dbms_objects(project_id, args.diagram_id))
+                else:
+                    print("WARNING: projectId not found for diagram — skipping DB objects.", file=sys.stderr)
+            # 오브젝트가 없으면 헤더도 그대로 → 기존 출력과 바이트 동일
+            header = DIAGRAM_OBJECTS_NOTE if objects_section else ""
+            ddl = build_ddl_for_diagram(args.diagram_id, header=header)
+            if objects_section:
+                ddl += "\n" + objects_section
             default_out = Path("temp/erd-export") / args.diagram_id / "ddl.sql"
         else:
             project = fetch_project(args.project_id)
@@ -363,6 +411,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                 parts.append(build_ddl_for_diagram(did))
                 parts.append("")
             ddl = "\n".join(parts)
+            if not args.no_objects:
+                # 프로젝트 전체 오브젝트는 통합 파일 끝에 1회만 (다이어그램별 중복 출력 금지)
+                objects_section = render_mysql_dbms_objects(fetch_dbms_objects(args.project_id))
+                if objects_section:
+                    ddl += "\n" + objects_section
             default_out = Path("temp/erd-export") / args.project_id / "ddl.sql"
     except ApiError as e:
         print(f"ERROR: {e}", file=sys.stderr)

@@ -93,12 +93,38 @@
 - 사용자 확인 후 `DELETE /api/v1/erd/table/{tableId}/memo/{memoId}` body `{ "lockTimestamp": "..." }`
 - 200 OK, "메모가 삭제되었습니다." 안내.
 
+## DB 오브젝트 (뷰·프로시저·펑션·트리거)
+
+원문(`objectContents`)은 **저장·표시만** 하고 어떤 DB 에도 실행하지 않는다 ([SKILL.md](SKILL.md) 원칙 6~11). 엔드포인트는 [ENDPOINTS.md §12](ENDPOINTS.md).
+
+### 예 O1: "USERS 테이블에 등록 전 트리거 추가 — (SQL 원문 제공)"
+- `GET /api/v1/erd/project/{projectId}/table/list` → `USERS` 의 `tableId` 확정 (모호하면 사용자 확인)
+- `GET .../dbms-object/list?objectType=TRIGGER&tableId={tableId}` → 기존 트리거·같은 이름 존재 여부 확인 (404 면 서버 미배포 안내 후 중단)
+- 물리명 `trg_users_bi` 가 `^[A-Za-z_][A-Za-z0-9_$]*$` 128자 이하인지 확인, 원문 길이(200,000자) 확인
+- 저장할 원문을 사용자에게 보여주고 동의 → `POST /api/v1/erd/project/{projectId}/dbms-object`
+  ```json
+  { "objectType": "TRIGGER", "physicalName": "trg_users_bi", "tableId": "{tableId}",
+    "objectDesc": "등록 전 기본값 보정",
+    "objectContents": "CREATE TRIGGER trg_users_bi BEFORE INSERT ON USERS FOR EACH ROW BEGIN SET NEW.USE_YN = 'Y'; END" }
+  ```
+- 201 응답의 `objectId`, 서버가 계산한 `triggerTiming`/`triggerEvent`(`BEFORE`/`INSERT`) 보고
+- 409 `ERD_DBMS_OBJECT_DUPLICATE` → 재시도하지 않고 이름 변경 안내
+
+### 예 O2: "v_user_summary 뷰에 탈퇴 사용자 제외 조건 넣어줘"
+- `GET .../dbms-object/list?physicalName=v_user_summary&includeContents=true` → `objectId`·`lockTimestamp`·현재 원문 확보 (VIEW 외 같은 이름이 있으면 사용자 확인)
+- 변경안 작성 → **현재 원문 대비 diff 요약**을 보여주고 동의
+- `PUT /api/v1/erd/dbms-object/{objectId}` body `{ "lockTimestamp": "...", "objectContents": "CREATE OR REPLACE VIEW v_user_summary AS ... WHERE WITHDRAW_YN = 'N'" }`
+- 409 `ERD_DBMS_OBJECT_CONFLICT` → `GET /dbms-object/{objectId}` 로 최신 lockTimestamp 받아 **1회** 재시도
+- 원문은 DB 에 실행하지 않는다 — 적용은 DDL export 후 사용자가 마이그레이션으로 처리
+
 ## DDL & 삭제
 
 ### 예 5: "프로젝트 abc123의 ERD에서 DDL 뽑아줘"
 - `python3 "${CLAUDE_PLUGIN_ROOT}/skills/erd-design/ddl_export.py" --project-id abc123` ([DDL_EXPORT.md](DDL_EXPORT.md))
+- 테이블·인덱스·FK 뒤에 FUNCTION → PROCEDURE → VIEW → TRIGGER 구역이 붙는다 (테이블만 원하면 `--no-objects`)
 - 결과 파일 경로 안내
 
 ### 예 6: "이 테이블 삭제해줘 — tableId xyz789"
-- `GET /api/v1/erd/table/{xyz789}` 등으로 영향 범위 확인 후 사용자에게 cascade 대상(컬럼/인덱스/관계) 보고
+- `GET /api/v1/erd/table/{xyz789}` 등으로 영향 범위 확인 + `GET .../dbms-object/list?tableId=xyz789` 로 **동반 삭제될 트리거** 조회
+- 사용자에게 cascade 대상(컬럼/인덱스/관계/메모/트리거) 보고
 - 사용자 확인 후 `DELETE /api/v1/erd/table/{xyz789}` (body에 lockTimestamp 포함)

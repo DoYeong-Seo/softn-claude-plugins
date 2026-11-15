@@ -1,0 +1,61 @@
+{
+  "description": "MSSQL: 각 오브젝트(PROCEDURE·FUNCTION·VIEW·TRIGGER) 뒤에 단독 줄 GO 정확히 1회. 원문 끝에 이미 GO 줄이 있으면(sp_has_go) 추가하지 않는다. 세미콜론은 보정하지 않는다.",
+  "includeDrop": false,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    },
+    {
+      "tableId": "t2",
+      "physicalName": "ORDERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "PROCEDURE",
+      "physicalName": "sp_no_go",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE PROCEDURE sp_no_go AS\nBEGIN\n  SELECT 1;\nEND",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "PROCEDURE",
+      "physicalName": "sp_has_go",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE PROCEDURE sp_has_go AS\nBEGIN\n  SELECT 2;\nEND\nGO",
+      "displayOrder": 1,
+      "tableId": null
+    },
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_one",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE FUNCTION fn_one() RETURNS INT AS\nBEGIN\n  RETURN 1;\nEND",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_one",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE VIEW v_one AS SELECT 1 AS n",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_users_ai",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_users_ai ON USERS AFTER INSERT AS\nBEGIN\n  SET NOCOUNT ON;\nEND",
+      "displayOrder": 0,
+      "tableId": "t1"
+    }
+  ]
+}

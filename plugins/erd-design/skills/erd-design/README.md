@@ -1,6 +1,6 @@
 # erd-design
 
-Claude Code 플러그인 스킬 — BlogN ERD 설계 도구의 REST API(`https://back.softn.kr/api/v1/erd/...`)를 자연어로 호출합니다. ERD 프로젝트/다이어그램/테이블/컬럼/관계/인덱스 메타데이터를 관리하고, ERD 정의로부터 MySQL DDL 스크립트를 생성합니다.
+Claude Code 플러그인 스킬 — BlogN ERD 설계 도구의 REST API(`https://back.softn.kr/api/v1/erd/...`)를 자연어로 호출합니다. ERD 프로젝트/다이어그램/테이블/컬럼/관계/인덱스와 DB 오브젝트(뷰·프로시저·펑션·트리거 SQL 원문) 메타데이터를 관리하고, ERD 정의로부터 MySQL DDL 스크립트를 생성합니다.
 
 - **배포**: `softn-tools` 마켓플레이스의 `erd-design` 플러그인 ([softn-claude-plugins](https://github.com/DoYeong-Seo/softn-claude-plugins))
 - **인증**: Personal Access Token(PAT, `softn_pat_` 접두사) — `erd` 스코프 필요
@@ -164,6 +164,8 @@ skills/erd-design/
 ├── EXAMPLES.md          # 자연어 입력별 처리 흐름 예시
 ├── README.md            # 본 문서
 ├── ddl_export.py        # DDL 생성 스크립트
+├── ddl_objects.py       # DB 오브젝트(뷰·프로시저·펑션·트리거) DDL 구역 렌더러
+├── tests/               # 공용 골든 fixture(fixtures/dbms-objects-ddl/) + unittest
 ├── requirements.txt     # ddl_export.py 의존성 (requests)
 └── project.example.json # 대상 ERD 프로젝트 설정 템플릿 (복사해서 project.json 으로 사용)
 ```
@@ -185,6 +187,8 @@ skills/erd-design/
 | HTTP 401 | 토큰 만료/오타 | https://back.softn.kr 마이페이지에서 재발급 |
 | HTTP 403 | PAT 스코프에 `erd` 없음 / 역할 권한(VIEWER/EDITOR/ADMIN) 부족 | 스코프 확인 후 재발급, 또는 프로젝트 역할 확인 |
 | HTTP 409 | Optimistic Lock 충돌 (`lockTimestamp` 불일치) | 최신 GET으로 lockTimestamp 다시 받아 재시도 (스킬이 자동 처리) |
+| DB 오브젝트 API 404 / DDL 실행 시 `DB object API not available` 경고 | 운영 백엔드에 오브젝트 기능 미배포 | 배포 후 사용. DDL 은 테이블만 출력되며 계속 진행 |
+| HTTP 409 `ERD_DBMS_OBJECT_DUPLICATE` | 같은 유형·이름(대소문자 무시)의 오브젝트 존재 | 재시도 무의미 — 이름 변경 |
 | `ModuleNotFoundError: No module named 'requests'` | DDL 의존성 미설치 | `pip3 install -r "${CLAUDE_PLUGIN_ROOT}/skills/erd-design/requirements.txt"` |
 | 잘못된 ERD 프로젝트가 기본으로 잡힘 | 전역/프로젝트 `project.json` 우선순위 충돌 | 프로젝트 `project.json`이 전역보다 우선 — 의도와 다르면 프로젝트 파일 수정/삭제 |
 | 응답 없이 멈춤 | 백엔드(`back.softn.kr`) 네트워크 차단 | 사내 방화벽/프록시 점검 |
@@ -193,7 +197,7 @@ skills/erd-design/
 
 ## 보안 주의사항
 
-- **실제 DB 스키마를 변경하지 않습니다.** `CREATE/ALTER/DROP/TRUNCATE/RENAME` 을 DB에 실행하지 않으며, ERD 메타데이터 조작은 REST API로만 수행합니다. DDL은 파일로만 저장됩니다.
+- **실제 DB 스키마를 변경하지 않습니다.** `CREATE/ALTER/DROP/TRUNCATE/RENAME` 과 뷰·프로시저·펑션·트리거 원문을 DB에 실행하지 않으며, ERD 메타데이터 조작은 REST API로만 수행합니다. DDL은 파일로만 저장됩니다.
 - **PAT 토큰을 코드/리포지토리에 커밋하지 마세요.** `BLOGN_PAT_TOKEN`은 `~/.profile`/`~/.bashrc` 등 셸 초기화 파일에만 두세요.
 - **`project.json`은 `projectId` 등만 담습니다 — 토큰을 절대 넣지 마세요.** 팀과 같은 ERD 프로젝트를 공유하지 않으면 `.gitignore`에 추가하세요.
 - DELETE 호출은 스킬이 항상 cascade 영향 범위를 알리고 사용자 확인을 먼저 받습니다.

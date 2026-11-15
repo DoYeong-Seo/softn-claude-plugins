@@ -1,0 +1,61 @@
+{
+  "description": "PostgreSQL: 원문 그대로, 끝 ; 만 보장(이미 있으면 중복 추가 없음). 달러 인용 본문·VIEW·TRIGGER 포함. DELIMITER/GO 없음.",
+  "includeDrop": false,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    },
+    {
+      "tableId": "t2",
+      "physicalName": "ORDERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_set_created",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE OR REPLACE FUNCTION fn_set_created() RETURNS trigger AS $$\nBEGIN\n  NEW.created := now();\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_one",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE OR REPLACE FUNCTION fn_one() RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;",
+      "displayOrder": 1,
+      "tableId": null
+    },
+    {
+      "objectType": "PROCEDURE",
+      "physicalName": "sp_noop",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE PROCEDURE sp_noop()\nLANGUAGE sql\nAS $$ SELECT 1 $$",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_users",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE OR REPLACE VIEW v_users AS\nSELECT * FROM USERS",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "TRIGGER",
+      "physicalName": "trg_users_bi",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE TRIGGER trg_users_bi BEFORE INSERT ON USERS\nFOR EACH ROW EXECUTE FUNCTION fn_set_created();",
+      "displayOrder": 0,
+      "tableId": "t1"
+    }
+  ]
+}

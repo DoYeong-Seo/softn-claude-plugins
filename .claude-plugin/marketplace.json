@@ -17,7 +17,7 @@
     {
       "name": "erd-design",
       "source": "./plugins/erd-design",
-      "description": "BlogN ERD 설계 도구 REST API를 자연어로 호출 — ERD 프로젝트/다이어그램/테이블/컬럼/관계 메타데이터 관리 및 MySQL DDL 생성"
+      "description": "BlogN ERD 설계 도구 REST API를 자연어로 호출 — ERD 프로젝트/다이어그램/테이블/컬럼/관계·DB 오브젝트(뷰·프로시저·펑션·트리거) 메타데이터 관리 및 MySQL DDL 생성"
     },
     {
       "name": "object-generate",

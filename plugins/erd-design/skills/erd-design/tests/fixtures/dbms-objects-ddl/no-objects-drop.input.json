@@ -1,0 +1,15 @@
+{
+  "description": "오브젝트 0건 + includeDrop=true: 오브젝트 DROP 구역(-- Drop DB Objects)을 만들지 않는다(기존 -- Drop Tables 만 유지). 기대 출력은 빈 파일.",
+  "includeDrop": true,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    },
+    {
+      "tableId": "t2",
+      "physicalName": "ORDERS"
+    }
+  ],
+  "objects": []
+}

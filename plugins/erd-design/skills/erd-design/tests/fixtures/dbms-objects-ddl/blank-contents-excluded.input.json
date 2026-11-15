@@ -1,0 +1,48 @@
+{
+  "description": "원문이 비었거나(null·빈 문자열) 공백·개행뿐인 오브젝트는 CREATE·DROP 양쪽에서 제외한다(서버는 원문 필수라 정상 경로에선 나오지 않음 — 방어 규칙 통일). v_ok 만 출력된다.",
+  "includeDrop": true,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_blank",
+      "objectName": "",
+      "objectDesc": "공백뿐인 원문",
+      "objectContents": "   \n\t  \n",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "PROCEDURE",
+      "physicalName": "sp_empty",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "FUNCTION",
+      "physicalName": "fn_null",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": null,
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "VIEW",
+      "physicalName": "v_ok",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE VIEW v_ok AS SELECT 1",
+      "displayOrder": 1,
+      "tableId": null
+    }
+  ]
+}

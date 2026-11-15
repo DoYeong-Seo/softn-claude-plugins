@@ -1,0 +1,57 @@
+-- Drop DB Objects
+DROP TRIGGER IF EXISTS trg_orders_bi;
+DROP TRIGGER IF EXISTS trg_users_bi;
+DROP VIEW IF EXISTS v_b;
+DROP VIEW IF EXISTS v_a;
+DROP PROCEDURE IF EXISTS sp_a;
+DROP FUNCTION IF EXISTS fn_b;
+DROP FUNCTION IF EXISTS fn_a;
+
+-- Functions
+
+-- FUNCTION: fn_a
+CREATE FUNCTION fn_a() RETURNS INT
+RETURN 1;
+GO
+
+-- FUNCTION: fn_b
+CREATE FUNCTION fn_b() RETURNS INT
+RETURN 2;
+GO
+
+-- Procedures
+
+-- PROCEDURE: sp_a
+CREATE PROCEDURE sp_a()
+BEGIN
+  SELECT 1;
+END;
+GO
+
+-- Views
+
+-- VIEW: v_a
+CREATE VIEW v_a AS SELECT 1
+GO
+
+-- VIEW: v_b
+CREATE VIEW v_b AS SELECT * FROM v_a
+GO
+
+-- Triggers
+
+-- TRIGGER: trg_users_bi
+CREATE TRIGGER trg_users_bi BEFORE INSERT ON USERS
+FOR EACH ROW
+BEGIN
+  SET @a = 1;
+END;
+GO
+
+-- TRIGGER: trg_orders_bi
+CREATE TRIGGER trg_orders_bi BEFORE INSERT ON ORDERS
+FOR EACH ROW
+BEGIN
+  SET @b = 1;
+END;
+GO

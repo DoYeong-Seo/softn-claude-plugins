@@ -1,0 +1,39 @@
+-- Functions
+
+-- FUNCTION: fn_one
+CREATE FUNCTION fn_one() RETURNS INT AS
+BEGIN
+  RETURN 1;
+END
+GO
+
+-- Procedures
+
+-- PROCEDURE: sp_no_go
+CREATE PROCEDURE sp_no_go AS
+BEGIN
+  SELECT 1;
+END
+GO
+
+-- PROCEDURE: sp_has_go
+CREATE PROCEDURE sp_has_go AS
+BEGIN
+  SELECT 2;
+END
+GO
+
+-- Views
+
+-- VIEW: v_one
+CREATE VIEW v_one AS SELECT 1 AS n
+GO
+
+-- Triggers
+
+-- TRIGGER: trg_users_ai
+CREATE TRIGGER trg_users_ai ON USERS AFTER INSERT AS
+BEGIN
+  SET NOCOUNT ON;
+END
+GO

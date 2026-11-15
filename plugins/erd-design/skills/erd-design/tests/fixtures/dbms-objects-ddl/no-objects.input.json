@@ -1,0 +1,15 @@
+{
+  "description": "오브젝트 0건: includeDrop=false 이므로 오브젝트 구역도 DROP 구역도 없다. 기대 출력은 빈 파일(0바이트) — 기존 DDL 출력과 바이트 동일해야 한다.",
+  "includeDrop": false,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    },
+    {
+      "tableId": "t2",
+      "physicalName": "ORDERS"
+    }
+  ],
+  "objects": []
+}

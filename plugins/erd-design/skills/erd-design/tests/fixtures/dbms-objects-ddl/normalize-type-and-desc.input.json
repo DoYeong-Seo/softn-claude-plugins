@@ -1,0 +1,39 @@
+{
+  "description": "objectType 대소문자 정규화(function→FUNCTION, View→VIEW)·알 수 없는 유형(bogus) 출력 제외, 공백뿐인 desc 줄 → `--`, `$$` 판정은 꼬리(;; 와 공백) 제거 전 원문 기준(→ `//`).",
+  "includeDrop": false,
+  "tables": [
+    {
+      "tableId": "t1",
+      "physicalName": "USERS"
+    }
+  ],
+  "objects": [
+    {
+      "objectType": "bogus",
+      "physicalName": "zz_ignored",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE SOMETHING zz_ignored",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "View",
+      "physicalName": "v_a",
+      "objectName": "",
+      "objectDesc": "",
+      "objectContents": "CREATE VIEW v_a AS SELECT 1",
+      "displayOrder": 0,
+      "tableId": null
+    },
+    {
+      "objectType": "function",
+      "physicalName": "fn_a",
+      "objectName": "",
+      "objectDesc": "앞\n   \n뒤",
+      "objectContents": "CREATE FUNCTION fn_a() RETURNS VARCHAR(5)\nRETURN '$$';;  \n",
+      "displayOrder": 0,
+      "tableId": null
+    }
+  ]
+}
