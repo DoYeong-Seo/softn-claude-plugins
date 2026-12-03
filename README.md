@@ -11,7 +11,7 @@
 |----------|------|------|
 | `blog-editor` | 1.4.1 | BlogN 블로그/포스트 관리 REST API를 자연어로 호출 — 포스트 CRUD, Editor.js 블록 본문 일괄 저장·블록 단위 증분 편집, 이미지·첨부 업로드, YouTube/Vimeo 임베드, 라벨 CRUD·포스트 라벨 매핑/필터, Markdown 양방향 변환, 프로젝트별 설정(`project.json`) 생성 유도 |
 | `erd-design` | 1.4.0 | BlogN ERD 설계 도구 REST API를 자연어로 호출 — ERD 프로젝트/다이어그램/테이블/컬럼/관계/인덱스·DB 오브젝트(뷰·프로시저·펑션·트리거) 메타데이터 관리 및 MySQL DDL 생성, 프로젝트별 설정(`project.json`) 생성 유도 |
-| `kanban-task` | 1.0.0 | WorkN 칸반 REST API(`/api/v1/kbn/kanban`)를 자연어로 호출 — 할 일 목록·검색·상세·생성·부분 수정·이동·일정·담당자·상위·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 목록·내려받기. PAT `kanban` scope, 기본 칸반은 프로젝트별 설정(`project.json`) 생성 유도 |
+| `kanban-task` | 1.1.0 | WorkN 칸반 REST API(`/api/v1/kbn/kanban`)를 자연어로 호출 — 할 일 목록·검색·상세·생성·부분 수정·이동·일정·담당자·상위·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 목록·내려받기·업로드·삭제. PAT `kanban` scope, 기본 칸반은 프로젝트별 설정(`project.json`) 생성 유도 |
 | `object-generate` | 1.4.3 | MySQL 테이블로부터 Java 객체(VO/EVO/DAO/Service) + MyBatis SQL 매핑 자동 생성 — 전자정부프레임워크(eGov) 구조, 베이스 패키지·DB 접속은 프로젝트별 설정(`project.json`) 생성 유도 |
 | `peer-bus` | 0.3.0 | Claude Code 세션 간 자율 협업 버스 — 계약 본문은 BlogN, 버스는 트리거(포인터)만. 개발자 PC마다 localhost 자체완결 설치(허브 자동 보장+PC별 토큰), 프로젝트=버스 단위(PROJECT 포트 분리) 격리, 백엔드↔프론트 세션 연결. mac/linux/WSL2 |
 | `quizn-architecture-diagram-creator` | 1.0.0 | QuizN(SoftN) 브랜드 토큰을 입힌 자기완결형 HTML 아키텍처 다이어그램 생성 — 개요·핵심지표 / 서비스 구조(SHOW·BOARD·VIDEO·CLASS) / 데이터 플로·파이프라인 / 시스템 아키텍처 계층의 4개 섹션 고정, SVG 부품 조립, `data-theme` 테마 전환 |

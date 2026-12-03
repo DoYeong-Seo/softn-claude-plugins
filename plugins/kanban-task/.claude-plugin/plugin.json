@@ -1,7 +1,7 @@
 {
   "name": "kanban-task",
-  "version": "1.0.0",
-  "description": "WorkN 칸반 REST API(/api/v1/kbn/kanban)를 PAT(kanban scope)로 자연어 호출하는 스킬. 할 일 목록·검색·상세·생성·부분 수정·이동·일정·담당자·상위·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 목록·내려받기를 지원한다.",
+  "version": "1.1.0",
+  "description": "WorkN 칸반 REST API(/api/v1/kbn/kanban)를 PAT(kanban scope)로 자연어 호출하는 스킬. 할 일 목록·검색·상세·생성·부분 수정·이동·일정·담당자·상위·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 목록·내려받기·업로드·삭제를 지원한다.",
   "author": {
     "name": "서도영",
     "email": "doyeong.seo@softn.kr"

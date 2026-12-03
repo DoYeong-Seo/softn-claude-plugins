@@ -5,7 +5,7 @@
 - 아래 경로의 `…` 는 `/api/v1/kbn/kanban/{kanbanId}/task/{taskId}` 를 줄인 것이다.
 - `kanban_client.py` 에는 Base Path 이하만 넘긴다 (예: `GET /{kanbanId}/task`).
 
-## 요약 (22개)
+## 요약 (24개)
 
 | # | 메서드 | 경로 | 최소 역할 | 설명 |
 |---|--------|------|-----------|------|
@@ -31,12 +31,14 @@
 | 20 | GET | `…/activity` | VIEWER·ORG 비멤버 | 활동 타임라인(최근 365일, 20건 커서) |
 | 21 | GET | `…/attachment` | VIEWER·ORG 비멤버 | 첨부 목록 |
 | 22 | GET | `…/attachment/{attachmentId}/download` | VIEWER·ORG 비멤버 | 첨부 내려받기 |
+| 23 | POST | `…/attachment` | MEMBER | 첨부 업로드 (201, `multipart/form-data`) |
+| 24 | DELETE | `…/attachment/{attachmentId}` | MEMBER | 첨부 삭제 (복원 불가) |
 
 **이 API 에 없는 것**: 칸반 생성·설정·삭제·보관, 멤버 초대·역할 변경, 그룹·레이블·우선순위 관리,
-첨부 업로드·삭제(별도 업로드 API 개발 중), 체크리스트 순서 변경, 알림, 템플릿.
+첨부 이름·순서 변경과 복원, 체크리스트 순서 변경, 알림, 템플릿.
 체크리스트·댓글 목록은 단독 GET 이 없고 할 일 상세(#4)에 들어 있다.
 
-역할 순서: `OWNER` > `ADMIN` > `MEMBER` > `VIEWER`. 쓰기(#5~#16)는 MEMBER 이상 멤버만, 댓글(#17~#19)은 VIEWER 이상 멤버.
+역할 순서: `OWNER` > `ADMIN` > `MEMBER` > `VIEWER`. 쓰기(#5~#16, #23~#24)는 MEMBER 이상 멤버만, 댓글(#17~#19)은 VIEWER 이상 멤버.
 조직 공개(`visibility=ORG`) 칸반의 비멤버는 읽기(#2~#4, #20~#22)만 된다.
 
 ---
@@ -62,6 +64,8 @@
 | "댓글 고쳐/지워" | #18 / #19(확인 후) |
 | "무슨 일 있었어", "누가 옮겼어" | #20 |
 | "첨부 뭐 있어", "파일 받아줘" | #21 / #22 |
+| "이 파일 첨부해줘", "스크린샷 올려줘" | #23 (`--file`) |
+| "첨부 지워", "중복 첨부 하나 빼" | #21 → **확인 후** #24 |
 
 ---
 
@@ -254,6 +258,39 @@ before/after 모두 없으면 그룹 맨 아래.
 - 읽기 + 다운로드 한도(20/분) 동시 소모. 첨부 상한 50MB.
 - `kanban_client.py GET <downloadPath> --out <cwd 기준 경로>` 로 저장한다.
 
+## 23. POST `…/attachment` — 업로드 (201)
+
+`multipart/form-data`, 파트 이름 **`file`** 1개. 다른 파트·파일명 변경 입력은 없다(파일명 = 올린 파일 이름).
+`kanban_client.py POST /{kanbanId}/task/{taskId}/attachment --file <경로>` 로 보낸다(스크립트가 multipart·`Content-Length` 처리).
+
+응답 `data` = 첨부 1건(#21 항목 모양): `attachmentId`, `fileName`, `fileSize`, `createDatetime`, `downloadPath`.
+
+| 항목 | 규칙 | 위반 시 |
+|------|------|---------|
+| 개수 | 할 일당 최대 20개 | 409 `KBN_ATTACHMENT_LIMIT_EXCEEDED` |
+| 크기 | 파일 최대 50MB(요청 51MB 초과는 본문 읽기 전 거절) | 400 `rule=BYTES` / 413 `KBN_PAYLOAD_TOO_LARGE` |
+| `file` 파트 | 필수, 비어 있지 않음 | 400 `field=file`, `rule=REQUIRED` |
+| `boundary` | `Content-Type` 에 필수 | 400 `field=file`, `rule=BOUNDARY` |
+| `Content-Length` | 필수(청크 전송 불가) | 411 `KBN_LENGTH_REQUIRED` |
+| 파일명 | 제어·양방향 문자, `..`, 역슬래시, 선행 점, 200자 초과, 확장자 불일치 금지 | 400 `rule=FORMAT` |
+| 확장자·내용 | 허용 확장자 + 매직넘버 일치 필요, 차단 확장자 불가 | 415 `KBN_FILE_TYPE_FORBIDDEN` |
+| 칸반·할 일 | 보관 칸반·다른 칸반·삭제된 할 일 | 409 `KBN_KANBAN_ARCHIVED` / 404 `KBN_TASK_NOT_FOUND` |
+
+- **같은 파일을 두 번 올리면 첨부가 2개 생긴다**(토큰 요청은 중복 제거 없음).
+- **5xx 후에는 바로 재전송하지 않는다.** #21 로 같은 `fileName`·`fileSize` 가 이미 있는지 확인하고, 있으면 보내지 않는다.
+  중복이 생겼으면 #24 로 하나를 지운다. 4xx·429 는 첨부가 만들어지지 않았으므로 고쳐서(429 는 `Retry-After` 후) 다시 보내도 된다.
+- 토큰·scope 판정(401·403)은 본문 파싱 전 필터가 하므로 **인터셉터 형식**으로 온다.
+  사용자 없는 토큰도 여기서는 인터셉터 형식 401(`User token required`)이다. 413·411 envelope 에는 `data` 키가 없다.
+- 활동 `ATTACHMENT_ADDED`(`payload`: `attachmentId`·`fileName`·`fileSize`, `via`·`viaName`)가 남는다.
+- 업로드 외 요청에 multipart 본문을 실으면 400 `rule=MULTIPART_NOT_ALLOWED`.
+
+## 24. DELETE `…/attachment/{attachmentId}` — 삭제
+
+- 본문·쿼리 없음(`lockTimestamp` 받지 않음). 응답 `data: null`.
+- MEMBER 이상이면 **업로더와 무관하게** 삭제할 수 있다. **복원 불가** — 되돌리려면 다시 업로드해야 한다.
+- 이미 삭제·다른 할 일의 `attachmentId` 404 `KBN_ATTACHMENT_NOT_FOUND`, 보관 칸반 409, VIEWER·비멤버 403 `KBN_FORBIDDEN`.
+- 활동 `ATTACHMENT_REMOVED` 가 남는다. 쓰기 1회 소모.
+
 ---
 
 ## 오류 코드
@@ -271,19 +308,25 @@ before/after 모두 없으면 그룹 맨 아래.
 | 409 | `KBN_CONFLICT` | 재조회 후 새 `lockTimestamp` 로 1회 재시도 |
 | 409 | `KBN_KANBAN_ARCHIVED` | 보관 칸반 — 쓰기 불가 |
 | 409 | `KBN_CHECKLIST_LIMIT_EXCEEDED` | 체크리스트 100개 초과 |
+| 409 | `KBN_ATTACHMENT_LIMIT_EXCEEDED` | 할 일당 첨부 20개 초과 (#23) |
+| 411 | `KBN_LENGTH_REQUIRED` | multipart 에 `Content-Length` 없음 — 스크립트로 보내면 생기지 않는다 |
+| 413 | `KBN_PAYLOAD_TOO_LARGE` | 업로드 요청 51MB 초과 (#23) |
+| 415 | `KBN_FILE_TYPE_FORBIDDEN` | 허용 밖·차단 확장자, 확장자와 내용 불일치 (#23) |
 | 429 | `KBN_API_RATE_LIMITED` · `KBN_SEARCH_RATE_LIMITED` | `Retry-After` 초 대기 |
-| 500 | `KBN_INTERNAL_ERROR` | **재전송 금지** — 재조회로 결과 확인 |
+| 500 | `KBN_INTERNAL_ERROR` | **재전송 금지** — 재조회로 결과 확인 (업로드는 #21 로 같은 `fileName`·`fileSize` 확인) |
 
 ## 호출 한도 (사용자 단위, 분당 고정 윈도우 KST)
 
 | 버킷 | 기본 | 대상 |
 |------|-----:|------|
 | 읽기 | 120 | #1~#4, #20~#22 |
-| 쓰기 | 60 | #5~#19 |
+| 쓰기 | 60 | #5~#19, #23~#24 |
 | 거부(403) | 60 | 403 으로 끝난 호출 |
 | 검색 | 60 | #3 의 `q` (읽기에 추가) |
 | 복사 | 10 | #12 (쓰기에 추가) |
 | 다운로드 | 20 | #22 (읽기에 추가) |
 | 멘션 댓글 | 10 | `mentionUserIds` 있는 #17 (쓰기에 추가) |
+| 업로드 | 10 | #23 (쓰기에 추가, 본문 파싱 전 판정) |
+| 동시 업로드 | 2건 | #23 진행 중 건수. 초과 시 `Retry-After` 5초 |
 
 같은 사용자의 PAT·OAuth 토큰은 예산을 공유한다(스킬 + kanban-mcp 합산).

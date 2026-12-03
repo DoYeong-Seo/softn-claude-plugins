@@ -29,6 +29,7 @@ WorkN 칸반의 할 일·체크리스트·댓글·활동·첨부를 Claude Code 
 - "체크리스트 3번 체크하고 '확인 완료' 댓글 남겨줘"
 - "이 할 일 최근에 무슨 일 있었어?"
 - "첨부파일 받아줘"
+- "./회의록.pdf 를 배포 점검 할 일에 첨부해줘"
 
 ## 직접 호출
 
@@ -36,8 +37,9 @@ WorkN 칸반의 할 일·체크리스트·댓글·활동·첨부를 Claude Code 
 python3 kanban_client.py --help
 python3 kanban_client.py GET /
 python3 kanban_client.py GET /KBN_…/task -q assigneeUserId=me -q done=false
+python3 kanban_client.py POST /KBN_…/task/TSK_…/attachment --file ./회의록.pdf
 ```
 
 ## 지원하지 않음
 
-칸반·멤버·그룹·레이블·우선순위 관리, 첨부 업로드·삭제(업로드 API 개발 중), 체크리스트 순서 변경.
+칸반·멤버·그룹·레이블·우선순위 관리, 첨부 이름 변경·복원, 체크리스트 순서 변경.

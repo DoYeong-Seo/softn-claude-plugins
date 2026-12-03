@@ -22,7 +22,7 @@
     {
       "name": "kanban-task",
       "source": "./plugins/kanban-task",
-      "description": "WorkN 칸반 REST API를 자연어로 호출 — 할 일 목록·검색·생성·수정·이동·일정·담당자·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 내려받기 (PAT kanban scope)"
+      "description": "WorkN 칸반 REST API를 자연어로 호출 — 할 일 목록·검색·생성·수정·이동·일정·담당자·삭제·복사, 체크리스트, 댓글(멘션), 활동 타임라인, 첨부 내려받기·업로드·삭제 (PAT kanban scope)"
     },
     {
       "name": "object-generate",

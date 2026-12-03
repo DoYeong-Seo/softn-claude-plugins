@@ -1,6 +1,6 @@
 ---
 name: kanban-task
-description: WorkN 칸반 REST API(`/api/v1/kbn/kanban`, PAT `kanban` scope)를 자연어로 호출하여 칸반의 할 일을 조회·검색·생성·수정·이동·삭제·복사하고, 일정·담당자·상위 할 일을 바꾸며, 체크리스트 추가·수정·체크·삭제, 댓글 등록·수정·삭제(멘션 포함), 활동 타임라인 조회, 첨부 목록 조회·내려받기를 처리합니다. "내 할 일 보여줘", "이번 주 마감", "할 일 만들어줘", "완료로 옮겨줘", "마감일 미뤄줘", "담당자 바꿔", "체크리스트 체크해줘", "댓글 남겨줘", "최근에 무슨 일 있었어", "칸반 목록", "WorkN 칸반", "kanban task" 요청에 사용합니다. 칸반 자체·멤버·그룹·레이블 관리와 첨부 업로드는 지원하지 않습니다.
+description: WorkN 칸반 REST API(`/api/v1/kbn/kanban`, PAT `kanban` scope)를 자연어로 호출하여 칸반의 할 일을 조회·검색·생성·수정·이동·삭제·복사하고, 일정·담당자·상위 할 일을 바꾸며, 체크리스트 추가·수정·체크·삭제, 댓글 등록·수정·삭제(멘션 포함), 활동 타임라인 조회, 첨부 목록 조회·내려받기·업로드·삭제를 처리합니다. "내 할 일 보여줘", "이번 주 마감", "할 일 만들어줘", "완료로 옮겨줘", "마감일 미뤄줘", "담당자 바꿔", "체크리스트 체크해줘", "댓글 남겨줘", "최근에 무슨 일 있었어", "이 파일 첨부해줘", "첨부 받아줘", "첨부 지워줘", "칸반 목록", "WorkN 칸반", "kanban task" 요청에 사용합니다. 칸반 자체·멤버·그룹·레이블 관리는 지원하지 않습니다.
 allowed-tools: Read, Bash, Write, Grep
 ---
 
@@ -13,16 +13,19 @@ WorkN 칸반의 **할 일(task)** 과 그 하위 리소스(체크리스트·댓�
 
 1. **토큰 값은 응답·로그·명령어 예시에 평문으로 남기지 않는다.** 마스킹(`softn_pat_...xxxx`)만 쓴다.
    `https://back.softn.kr` 외 다른 곳으로 토큰을 보내지 않는다.
-2. **삭제는 사용자 확인 후에만 실행한다** — 할 일(#11), 체크리스트(#16), 댓글(#19).
+2. **삭제는 사용자 확인 후에만 실행한다** — 할 일(#11), 체크리스트(#16), 댓글(#19), 첨부(#24, 복원 불가).
    할 일 삭제는 `deleteSubtasks=false` 가 기본이다(하위 할 일은 삭제되지 않고 승격된다). 하위까지 지우려면 사용자가 명시해야 한다.
 3. **ID 는 같은 칸반에서 얻은 값만 쓴다.** `groupId`·`labelIds`·`priorityId`·`assigneeUserIds`·`parentTaskId` 는
    칸반 상세(#2)·목록(#3)·할 일 상세(#4)에서 얻는다. 이름 → ID 해석은 스킬이 한다. **ID 를 지어내지 않는다.**
 4. **`lockTimestamp` 는 서버가 준 문자열을 그대로 돌려보낸다.** 연속 쓰기는 직전 응답의 값을 이어 쓰고,
    체크리스트·댓글은 그 항목의 값을 쓴다. `409 KBN_CONFLICT` 면 상세를 재조회해서 **1회만** 재시도한다.
 5. **5xx 후에는 재전송하지 않는다.** 쓰기는 이미 커밋됐을 수 있다. 특히 생성(#5)·복사(#12)·체크리스트 추가(#13)·
-   댓글 등록(#17)은 다시 보내면 중복 생성된다. 재조회로 결과를 확인한 뒤 사용자에게 보고한다.
+   댓글 등록(#17)·첨부 업로드(#23)는 다시 보내면 중복 생성된다. 재조회로 결과를 확인한 뒤 사용자에게 보고한다.
+   업로드는 첨부 목록(#21)에 같은 `fileName`·`fileSize` 가 있는지 보고, 없을 때만 다시 보낸다.
 6. **목록(#3)으로 먼저 답한다.** 할 일마다 상세(#4)를 N번 부르는 전수 조회는 한도(읽기 120/분)를 금방 소진한다.
    목록의 `checklistTotal`·`checklistDone`·`cmntCount`·담당자·레이블로 답할 수 있으면 상세를 부르지 않는다.
+7. **업로드는 사용자가 지정한 파일만 올린다.** 경로를 추측하거나 디렉토리를 훑어 고르지 않는다.
+   `.env`·`secrets.json`·키 파일처럼 비밀이 든 파일은 사용자가 명시해도 한 번 더 확인한다(칸반 멤버 전원에게 보인다).
 
 ## 환경 설정
 
@@ -31,7 +34,7 @@ WorkN 칸반의 **할 일(task)** 과 그 하위 리소스(체크리스트·댓�
 | Base URL | `https://back.softn.kr` (고정) |
 | Base Path | `/api/v1/kbn/kanban` |
 | 인증 | `Authorization: Bearer <PAT>` (사용자 PAT, Client Credentials 토큰 불가) |
-| scope | `kanban` 하나 (첨부 내려받기도 `file` 불필요) |
+| scope | `kanban` 하나 (첨부 내려받기·업로드·삭제도 `file` 불필요) |
 
 ### 토큰 탐색 순서 (`kanban_client.py` 가 자동 처리)
 
@@ -82,6 +85,8 @@ python3 "$KC" POST /KBN_0001/task --json '{"groupId":"GRP_0001","taskTitle":"배
 python3 "$KC" PUT  /KBN_0001/task/TSK_0001/move --json '{"groupId":"GRP_0002","lockTimestamp":"2026-11-23 10:00:00.000001"}'
 python3 "$KC" DELETE /KBN_0001/task/TSK_0001 -q "lockTimestamp=2026-11-23 10:00:00.000001" -q deleteSubtasks=false
 python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/download --out ./downloads/
+python3 "$KC" POST /KBN_0001/task/TSK_0001/attachment --file ./docs/회의록.pdf
+python3 "$KC" DELETE /KBN_0001/task/TSK_0001/attachment/ATT_0001
 ```
 
 - 경로는 Base Path 이하만 준다. `/api/` 로 시작하면 그대로 쓴다(첨부의 `downloadPath` 를 그대로 넘길 수 있다).
@@ -91,6 +96,9 @@ python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/
   종료 코드: 0 성공 · 1 API 오류 · 2 사용법·환경 오류.
 - 429 는 `Retry-After`(최대 60초)만큼 기다렸다가 1회 재시도한다(429 면 서버가 아무것도 바꾸지 않았으므로 안전). `--no-wait` 로 끌 수 있다.
 - 첨부 내려받기 산출물은 **사용자 프로젝트 cwd** 에 저장한다. 플러그인 디렉토리에 쓰지 않는다.
+- 업로드는 `--file <경로>` 로 한다(`POST …/attachment` 전용). 스크립트가 multipart(파트 `file`)·`Content-Length` 를 만들고,
+  없는 파일·빈 파일·50MB 초과·서버가 거절할 파일명(선행 점·확장자 없음·200자 초과)은 보내기 전에 종료 코드 2로 막는다.
+  파일명은 원본 이름 그대로 저장되므로 바꾸려면 사용자 확인 후 cwd 의 `temp/` 에 복사본을 만들어 올리고 지운다.
 
 ## 작동 흐름
 
@@ -108,6 +116,8 @@ python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/
 | 체크리스트·댓글 | "3번 체크", "댓글 남겨" | #13~#19 |
 | 이력 | "무슨 일 있었어" | #20 → `payload` 스냅샷으로 요약 |
 | 첨부 | "첨부 받아줘" | #21 → #22 `--out` |
+| 첨부 업로드 | "이 파일 첨부해줘" | (#21 로 중복·20개 한도 확인) → #23 `--file` |
+| 첨부 삭제 | "첨부 지워" | #21 로 대상 특정 → **확인 후** #24 |
 
 자연어 → 엔드포인트 세부 매핑은 [ENDPOINTS.md](ENDPOINTS.md) 의 "자연어 매핑 힌트" 를 따른다.
 
@@ -129,6 +139,13 @@ python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/
 
 **"체크리스트 3번 체크하고 댓글 남겨"** — #4 → `checklist[2]` 의 `checklistId`·`lockTimestamp`
 → `PUT …/check {checkedFlag: 1, lockTimestamp}` → `POST …/cmnt {cmntContents}`.
+
+**"이 스크린샷 로그인 오류 건에 첨부해줘"** — #3 `q` 로 할 일 특정(여러 개면 선택) → #21 로 같은 이름·크기 첨부가 있는지,
+20개 한도를 넘지 않는지 확인 → `POST …/attachment --file <경로>` → 응답의 `fileName`·`fileSize` 로 보고.
+여러 파일이면 한 개씩 순서대로 보낸다(동시 업로드 2건·분당 10건 한도). 같은 이름이 이미 있으면 올릴지 먼저 묻는다.
+
+**"첨부 지워줘"** — #21 목록에서 이름으로 `attachmentId` 를 찾는다. 같은 이름이 여럿이면 크기·등록 시각을 보여 주고 고르게 한다.
+"복원할 수 없다"는 점을 포함해 확인받은 뒤 `DELETE …/attachment/{attachmentId}`.
 
 **"OO 멘션해서 댓글"** — #2 `members[]` 에서 이름 → `userId`. 본문에 `@<응답의 userName 그대로>` 를 넣고
 `mentionUserIds` 에 ID 를 넣는다(본문에 `@이름` 이 없으면 알림이 생기지 않는다).
@@ -166,14 +183,17 @@ python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/
 | `KBN_CONFLICT` | 상세 재조회 → 새 `lockTimestamp` 로 1회 재시도. 또 나면 중단하고 보고 |
 | `KBN_KANBAN_ARCHIVED` | 보관된 칸반이라 쓸 수 없다고 안내 |
 | `KBN_CHECKLIST_LIMIT_EXCEEDED` | 할 일당 체크리스트 100개 한도 |
+| `KBN_ATTACHMENT_LIMIT_EXCEEDED` | 할 일당 첨부 20개 한도 — 지울 첨부를 사용자에게 묻는다 |
+| `KBN_FILE_TYPE_FORBIDDEN` (415) | 허용되지 않는 확장자이거나 확장자와 내용이 다르다. 확장자를 임의로 바꿔 우회하지 않는다 |
+| `KBN_PAYLOAD_TOO_LARGE` (413) · `rule=BYTES` | 50MB 초과 — 압축·분할을 제안 |
+| `KBN_LENGTH_REQUIRED` (411) | 스크립트 밖에서 청크 전송한 경우 — `--file` 로 다시 보낸다 |
 | 429 | 스크립트가 1회 대기·재시도. 그래도 429 면 `retryAfter` 초 뒤 다시 하자고 안내 |
-| 5xx | **재전송 금지.** 재조회로 반영 여부를 확인해 보고 |
+| 5xx | **재전송 금지.** 재조회로 반영 여부를 확인해 보고(업로드는 #21 로 같은 `fileName`·`fileSize` 확인) |
 
 ## 지원하지 않는 작업
 
-칸반 생성·설정·보관·삭제, 멤버 초대·역할 변경, 그룹·레이블·우선순위 관리, 체크리스트 순서 변경, 알림, 템플릿은
-이 API 에 없다. 요청받으면 "칸반 화면에서 해야 한다"고 안내한다.
-**첨부 업로드·삭제**는 칸반 전용 업로드 API 가 개발 중이라 아직 지원하지 않는다(추가되면 이 스킬의 minor 버전으로 반영).
+칸반 생성·설정·보관·삭제, 멤버 초대·역할 변경, 그룹·레이블·우선순위 관리, 체크리스트 순서 변경,
+첨부 이름·순서 변경과 삭제한 첨부 복원, 알림, 템플릿은 이 API 에 없다. 요청받으면 "칸반 화면에서 해야 한다"고 안내한다.
 
 ## 체크리스트 (작업 전)
 
@@ -181,5 +201,6 @@ python3 "$KC" GET /api/v1/kbn/kanban/KBN_0001/task/TSK_0001/attachment/ATT_0001/
 - [ ] 대상 칸반 결정 (입력 → project.json → 목록 선택)
 - [ ] ID 는 같은 칸반의 #2·#3·#4 응답에서 얻음
 - [ ] 쓰기 전에 최신 `lockTimestamp` 확보
-- [ ] 삭제는 사용자 확인
-- [ ] 생성·복사·체크리스트 추가·댓글 등록은 5xx 후 재전송하지 않음
+- [ ] 삭제(첨부 포함)는 사용자 확인
+- [ ] 업로드는 사용자가 지정한 파일만, 올리기 전 #21 로 중복·한도 확인
+- [ ] 생성·복사·체크리스트 추가·댓글 등록·업로드는 5xx 후 재전송하지 않음
